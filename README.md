@@ -57,19 +57,32 @@ Per-class accuracy is the more honest number than overall top-1 — a model that
 
 ---
 
+## Sort Review API (C#/.NET)
+
+The app's fallback loop ends at `logs/fallback_log.csv` — every row is a case the local model wasn't confident about, and the README above has always just said to "periodically review" that file by hand. [`api/`](api/) is an ASP.NET Core + EF Core/SQLite Web API that turns that into an actual reviewable queue: import the CSV, correct the wrong guesses through a REST endpoint, export the corrected, reviewed rows as the next batch of training data. It reads `rules.yaml` too (read-only — that file stays the one hand-edited source of truth, same as `waste_sorter/rules_engine.py`), so a reviewer can see bin/steps for a category without leaving the API.
+
+```
+logs/fallback_log.csv ──import──▶ SortRecords (SQLite) ──review──▶ export (corrected CSV, ready to retrain on)
+```
+
+See [`api/README.md`](api/README.md) for the full endpoint list, architecture notes, and how to run it. It's a separate service from the Streamlit app — nothing above requires it, and it requires nothing above beyond read access to those two files.
+
+---
+
 ## What this project demonstrates
 
 - **End-to-end ML pipeline** — dataset curation and merging across three heterogeneous sources, class balancing, training, and per-class evaluation (not just aggregate accuracy).
 - **Production-minded architecture** — a strict separation between *what the model predicts* and *what the app does about it*, so business logic (recycling rules) never lives inside model weights.
 - **A real fallback strategy** — low-confidence predictions degrade gracefully to a vision LLM instead of returning a wrong answer with false confidence, and every fallback is logged to build the next training set.
-- **Test coverage** — 21 unit tests across the rules engine, LLM response parsing, and error handling, all of which run with no model weights or dataset required.
+- **A second service in a second language** — the fallback log's manual review step became a proper ASP.NET Core + EF Core API ([`api/`](api/)), covering DI, migrations, REST conventions, and `WebApplicationFactory` integration tests.
+- **Test coverage** — 21 Python unit tests across the rules engine, LLM response parsing, and error handling (no model weights or dataset required), plus 11 C#/xUnit integration tests for the review API.
 - **A clean, functional UI** — built in Streamlit, intentionally minimal and fast to use on a phone.
 
 ---
 
 ## Tech stack
 
-`Python` · `Ultralytics YOLOv8` (classification) · `PyTorch` · `Streamlit` · `Anthropic Claude` (vision fallback) · `pytest`
+`Python` · `Ultralytics YOLOv8` (classification) · `PyTorch` · `Streamlit` · `Anthropic Claude` (vision fallback) · `pytest` · `C#` / `ASP.NET Core` · `EF Core` + `SQLite` · `xUnit`
 
 ---
 
@@ -108,6 +121,7 @@ scripts/                 dataset preparation + training scripts
 data/                    category mappings + prepared classification dataset
 weights/best.pt          trained model weights
 tests/                   unit tests (no model/dataset required to run)
+api/                     Sort Review API (C#/.NET) — review queue for logs/fallback_log.csv; see api/README.md
 ```
 
 ---
@@ -188,7 +202,7 @@ This mapping is a starting point, not gospel — if you add or rename a category
 
 6. **Tune `confidence_threshold`** in `rules.yaml` once you can see real fallback-vs-correct rates on your own data. Lower means fewer LLM calls but more wrong local answers slipping through; higher means the opposite.
 
-7. **Periodically review `logs/fallback_log.csv`**, especially rows with `is_new_category=True` — that's the "what's missing" list, and the most common misses become the next training classes.
+7. **Periodically review `logs/fallback_log.csv`**, especially rows with `is_new_category=True` — that's the "what's missing" list, and the most common misses become the next training classes. [`api/`](api/) turns this from a manual CSV read into an actual review queue (import → correct → export) if you'd rather use that.
 
 </details>
 

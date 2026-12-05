@@ -21,5 +21,12 @@ __pycache__/
 .venv/
 venv/
 
+# .NET (api/)
+api/**/bin/
+api/**/obj/
+api/src/SortReviewApi/*.db
+api/src/SortReviewApi/*.db-shm
+api/src/SortReviewApi/*.db-wal
+
 # OS
 .DS_Store

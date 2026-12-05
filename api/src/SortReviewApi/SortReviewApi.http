@@ -1,0 +1,11 @@
+@SortReviewApi_HostAddress = http://localhost:5009
+
+GET {{SortReviewApi_HostAddress}}/openapi/v1.json
+Accept: application/json
+
+###
+
+GET {{SortReviewApi_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
